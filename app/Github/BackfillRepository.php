@@ -10,12 +10,15 @@ use App\Enums\ContributionType;
 use App\Github\Requests\GetPullRequest;
 use App\Github\Requests\ListCommits;
 use App\Github\Requests\ListForks;
+use App\Github\Requests\ListIssueCommentReactions;
 use App\Github\Requests\ListIssueComments;
+use App\Github\Requests\ListIssueReactions;
 use App\Github\Requests\ListIssues;
 use App\Github\Requests\ListPullRequestReviewComments;
 use App\Github\Requests\ListPullRequestReviews;
 use App\Github\Requests\ListPullRequests;
 use App\Github\Requests\ListReleases;
+use App\Github\Requests\ListReviewCommentReactions;
 use App\Github\Requests\ListStargazers;
 use App\Models\GithubRepository;
 use Illuminate\Support\Str;
@@ -93,6 +96,13 @@ final class BackfillRepository
                 ), $onProgress);
 
                 $this->backfillReviews($repo, $number, $onProgress);
+
+                $this->backfillReactions(
+                    $repo,
+                    ContributionType::Pr->ref($number),
+                    fn (int $page): Request => new ListIssueReactions($repo, $number, $page, self::PER_PAGE),
+                    $onProgress,
+                );
             },
             reachedEnd: $since === null
                 ? null
@@ -146,12 +156,13 @@ final class BackfillRepository
                     return; // o endpoint de issues também devolve PRs; já entram via backfillPullRequests
                 }
 
+                $issueNumber = $this->intFrom($issue, 'number') ?? 0;
                 $login = $this->actorLogin($issue);
 
                 $this->record(new NewContributionDTO(
                     repo: $repo,
                     type: ContributionType::Issue,
-                    externalRef: ContributionType::Issue->ref($this->stringFrom($issue, 'number')),
+                    externalRef: ContributionType::Issue->ref($issueNumber),
                     actorLogin: $login,
                     actorId: $this->actorId($issue),
                     occurredAt: $this->stringFrom($issue, 'created_at'),
@@ -163,6 +174,13 @@ final class BackfillRepository
                         'is_bot' => $this->isBot($login),
                     ],
                 ), $onProgress);
+
+                $this->backfillReactions(
+                    $repo,
+                    ContributionType::Issue->ref($issueNumber),
+                    fn (int $page): Request => new ListIssueReactions($repo, $issueNumber, $page, self::PER_PAGE),
+                    $onProgress,
+                );
             },
         );
     }
@@ -175,6 +193,7 @@ final class BackfillRepository
         $this->paginate(
             fn (int $page): Request => new ListIssueComments($repo, $page, self::PER_PAGE, $since),
             function (array $comment) use ($repo, $onProgress): void {
+                $commentId = $this->intFrom($comment, 'id') ?? 0;
                 $login = $this->actorLogin($comment);
 
                 $this->record(new NewContributionDTO(
@@ -187,6 +206,13 @@ final class BackfillRepository
                     targetRef: $this->targetRefFromUrl($this->stringFrom($comment, 'issue_url'), ContributionType::Issue),
                     metadata: ['url' => data_get($comment, 'html_url'), 'kind' => 'issue', 'is_bot' => $this->isBot($login)],
                 ), $onProgress);
+
+                $this->backfillReactions(
+                    $repo,
+                    ContributionType::Comment->ref($commentId),
+                    fn (int $page): Request => new ListIssueCommentReactions($repo, $commentId, $page, self::PER_PAGE),
+                    $onProgress,
+                );
             },
         );
     }
@@ -199,6 +225,7 @@ final class BackfillRepository
         $this->paginate(
             fn (int $page): Request => new ListPullRequestReviewComments($repo, $page, self::PER_PAGE, $since),
             function (array $comment) use ($repo, $onProgress): void {
+                $commentId = $this->intFrom($comment, 'id') ?? 0;
                 $login = $this->actorLogin($comment);
 
                 $this->record(new NewContributionDTO(
@@ -211,6 +238,13 @@ final class BackfillRepository
                     targetRef: $this->targetRefFromUrl($this->stringFrom($comment, 'pull_request_url'), ContributionType::Pr),
                     metadata: ['url' => data_get($comment, 'html_url'), 'kind' => 'pr', 'is_bot' => $this->isBot($login)],
                 ), $onProgress);
+
+                $this->backfillReactions(
+                    $repo,
+                    ContributionType::ReviewComment->ref($commentId),
+                    fn (int $page): Request => new ListReviewCommentReactions($repo, $commentId, $page, self::PER_PAGE),
+                    $onProgress,
+                );
             },
         );
     }
@@ -313,6 +347,34 @@ final class BackfillRepository
                     occurredAt: $this->stringFrom($star, 'starred_at'),
                     targetRef: null,
                     metadata: ['is_bot' => $this->isBot($login)],
+                ), $onProgress);
+            },
+        );
+    }
+
+    /**
+     * Reações são consultadas por item (não há endpoint global). targetRef aponta para
+     * o item pai; cada reação é uma Contribution própria.
+     *
+     * @param  callable(int): Request  $requestFor
+     * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
+     */
+    private function backfillReactions(string $repo, string $targetRef, callable $requestFor, ?callable $onProgress): void
+    {
+        $this->paginate(
+            $requestFor,
+            function (array $reaction) use ($repo, $targetRef, $onProgress): void {
+                $login = $this->actorLogin($reaction);
+
+                $this->record(new NewContributionDTO(
+                    repo: $repo,
+                    type: ContributionType::Reaction,
+                    externalRef: ContributionType::Reaction->ref($this->stringFrom($reaction, 'id')),
+                    actorLogin: $login,
+                    actorId: $this->actorId($reaction),
+                    occurredAt: $this->stringFrom($reaction, 'created_at'),
+                    targetRef: $targetRef,
+                    metadata: ['content' => data_get($reaction, 'content'), 'is_bot' => $this->isBot($login)],
                 ), $onProgress);
             },
         );

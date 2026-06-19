@@ -8,12 +8,15 @@ use App\Github\GitHubApiConnector;
 use App\Github\Requests\GetPullRequest;
 use App\Github\Requests\ListCommits;
 use App\Github\Requests\ListForks;
+use App\Github\Requests\ListIssueCommentReactions;
 use App\Github\Requests\ListIssueComments;
+use App\Github\Requests\ListIssueReactions;
 use App\Github\Requests\ListIssues;
 use App\Github\Requests\ListPullRequestReviewComments;
 use App\Github\Requests\ListPullRequestReviews;
 use App\Github\Requests\ListPullRequests;
 use App\Github\Requests\ListReleases;
+use App\Github\Requests\ListReviewCommentReactions;
 use App\Github\Requests\ListStargazers;
 use App\Models\Contribution;
 use App\Models\GithubRepository;
@@ -31,7 +34,10 @@ function mockGithub(array $extra = []): void
         ListPullRequests::class => MockResponse::make(githubFixture('pulls'), 200),
         GetPullRequest::class => MockResponse::make(githubFixture('pull'), 200),
         ListPullRequestReviews::class => MockResponse::make(githubFixture('reviews'), 200),
+        ListIssueReactions::class => MockResponse::make([], 200),
         ListIssues::class => MockResponse::make(githubFixture('issues'), 200),
+        ListIssueCommentReactions::class => MockResponse::make([], 200),
+        ListReviewCommentReactions::class => MockResponse::make([], 200),
         ListIssueComments::class => MockResponse::make(githubFixture('issue_comments'), 200),
         ListPullRequestReviewComments::class => MockResponse::make(githubFixture('review_comments'), 200),
         ListCommits::class => MockResponse::make(githubFixture('commits'), 200),

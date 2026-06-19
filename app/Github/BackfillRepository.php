@@ -56,7 +56,12 @@ final class BackfillRepository
         $this->paginate(
             fn (int $page): Request => new ListPullRequests($repo, $page, self::PER_PAGE),
             function (array $pr) use ($repo, $onProgress): void {
-                $number = $this->intFrom($pr, 'number') ?? 0;
+                $number = $this->intFrom($pr, 'number');
+
+                if ($number === null) {
+                    return;
+                }
+
                 /** @var array<string, mixed> $prSize */
                 $prSize = (array) $this->github->send(new GetPullRequest($repo, $number))->throw()->json();
                 $login = $this->actorLogin($pr);

@@ -43,3 +43,31 @@ it('renders a contribution with null metadata without error', function () {
         ->assertOk()
         ->assertJsonCount(1, 'data');
 });
+
+it('cursor-follow returns disjoint pages with no overlap or skips', function () {
+    Contribution::factory()->count(35)->sequence(
+        fn ($s) => ['external_ref' => 'pr:'.$s->index, 'occurred_at' => now()->subMinutes($s->index)],
+    )->create(['type' => ContributionType::Pr, 'repo' => 'he4rt/site']);
+
+    $page1 = $this->getJson('/api/v1/feed');
+
+    $page1->assertOk()
+        ->assertJsonCount(30, 'data');
+
+    $cursor = $page1->json('meta.next_cursor');
+    expect($cursor)->not->toBeNull();
+
+    $page2 = $this->getJson('/api/v1/feed?cursor='.urlencode($cursor));
+
+    $page2->assertOk()
+        ->assertJsonCount(5, 'data');
+
+    $page1Ids = collect($page1->json('data'))->pluck('id');
+    $page2Ids = collect($page2->json('data'))->pluck('id');
+
+    // No overlap between pages
+    expect($page1Ids->intersect($page2Ids)->isEmpty())->toBeTrue();
+
+    // Together they cover all 35 contributions (no skips)
+    expect($page1Ids->merge($page2Ids)->unique()->count())->toBe(35);
+});

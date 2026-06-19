@@ -52,8 +52,12 @@ final class BackfillRepository
         $this->backfillIssueComments($repo, $since, $onProgress);
         $this->backfillReviewComments($repo, $since, $onProgress);
         $this->backfillCommits($repo, $since, $onProgress);
-        $this->backfillReleases($repo, $onProgress);
-        $this->backfillForks($repo, $onProgress);
+        $this->backfillReleases($repo, $since, $onProgress);
+        $this->backfillForks($repo, $since, $onProgress);
+
+        // Known MVP limitation: stargazers (oldest-first, no reliable cutoff) and reactions
+        // on items older than the incremental window are always full-scanned — deliberate
+        // at he4rt's volume. Revisit when repo grows large.
         $this->backfillStargazers($repo, $onProgress);
     }
 
@@ -277,7 +281,7 @@ final class BackfillRepository
     /**
      * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
      */
-    private function backfillReleases(string $repo, ?callable $onProgress): void
+    private function backfillReleases(string $repo, ?string $since, ?callable $onProgress): void
     {
         $this->paginate(
             fn (int $page): Request => new ListReleases($repo, $page, self::PER_PAGE),
@@ -301,13 +305,21 @@ final class BackfillRepository
                     ],
                 ), $onProgress);
             },
+            reachedEnd: $since === null
+                ? null
+                : function (array $release) use ($since): bool {
+                    // /releases returns newest-first; stop once we cross the cutoff date
+                    $date = $this->stringFrom($release, 'published_at') ?: $this->stringFrom($release, 'created_at');
+
+                    return $date !== '' && $date < $since;
+                },
         );
     }
 
     /**
      * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
      */
-    private function backfillForks(string $repo, ?callable $onProgress): void
+    private function backfillForks(string $repo, ?string $since, ?callable $onProgress): void
     {
         $this->paginate(
             fn (int $page): Request => new ListForks($repo, $page, self::PER_PAGE),
@@ -325,6 +337,14 @@ final class BackfillRepository
                     metadata: ['url' => data_get($fork, 'html_url'), 'is_bot' => $this->isBot($login)],
                 ), $onProgress);
             },
+            reachedEnd: $since === null
+                ? null
+                : function (array $fork) use ($since): bool {
+                    // /forks?sort=newest returns newest-first; stop once we cross the cutoff date
+                    $createdAt = $this->stringFrom($fork, 'created_at');
+
+                    return $createdAt !== '' && $createdAt < $since;
+                },
         );
     }
 

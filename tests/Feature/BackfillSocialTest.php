@@ -5,11 +5,13 @@ declare(strict_types=1);
 use App\Enums\ContributionType;
 use App\Github\BackfillRepository;
 use App\Github\GitHubApiConnector;
+use App\Github\Requests\GetPullRequest;
 use App\Github\Requests\ListCommits;
 use App\Github\Requests\ListForks;
 use App\Github\Requests\ListIssueComments;
 use App\Github\Requests\ListIssues;
 use App\Github\Requests\ListPullRequestReviewComments;
+use App\Github\Requests\ListPullRequestReviews;
 use App\Github\Requests\ListPullRequests;
 use App\Github\Requests\ListReleases;
 use App\Github\Requests\ListStargazers;
@@ -28,6 +30,8 @@ it('records releases, forks and stars', function () {
         ListReleases::class => MockResponse::make(json_decode((string) file_get_contents(base_path('tests/Fixtures/github/releases.json')), true), 200),
         ListForks::class => MockResponse::make(json_decode((string) file_get_contents(base_path('tests/Fixtures/github/forks.json')), true), 200),
         ListStargazers::class => MockResponse::make(json_decode((string) file_get_contents(base_path('tests/Fixtures/github/stargazers.json')), true), 200),
+        ListPullRequestReviews::class => MockResponse::make([], 200),
+        GetPullRequest::class => MockResponse::make([], 200),
     ]));
 
     $repo = GithubRepository::factory()->create(['full_name' => 'he4rt/site']);

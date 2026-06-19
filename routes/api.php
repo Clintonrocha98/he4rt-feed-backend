@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\RepositoryController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->middleware('throttle:60,1')->group(function (): void {
     Route::get('feed', FeedController::class);
     Route::get('repositories', RepositoryController::class);
 });

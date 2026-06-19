@@ -19,9 +19,11 @@ final class ContributionResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $metadata = $this->metadata ?? [];
+
         return [
             'id' => $this->id,
-            'type' => $this->humanType(),
+            'type' => $this->humanType($metadata),
             'actor' => [
                 'login' => $this->actor_login,
                 'avatar_url' => $this->actor_id !== null
@@ -32,22 +34,22 @@ final class ContributionResource extends JsonResource
                 'name' => $this->repo,
                 'url' => 'https://github.com/'.$this->repo,
             ],
-            'title' => (string) ($this->metadata['title'] ?? $this->metadata['name'] ?? $this->metadata['tag_name'] ?? ''),
-            'target_url' => $this->metadata['url'] ?? null,
+            'title' => (string) ($metadata['title'] ?? $metadata['name'] ?? $metadata['tag_name'] ?? ''),
+            'target_url' => $metadata['url'] ?? null,
             'meta' => [
-                'additions' => $this->metadata['additions'] ?? null,
-                'deletions' => $this->metadata['deletions'] ?? null,
-                'content' => $this->metadata['content'] ?? null,
+                'additions' => $metadata['additions'] ?? null,
+                'deletions' => $metadata['deletions'] ?? null,
+                'content' => $metadata['content'] ?? null,
             ],
             'occurred_at' => $this->occurred_at?->toIso8601String(),
         ];
     }
 
-    private function humanType(): string
+    private function humanType(array $metadata): string
     {
         return match ($this->type) {
-            ContributionType::Pr => ($this->metadata['merged'] ?? false) ? 'pr.merged' : 'pr.'.($this->metadata['state'] ?? 'open'),
-            ContributionType::Issue => 'issue.'.($this->metadata['state'] ?? 'open'),
+            ContributionType::Pr => ($metadata['merged'] ?? false) ? 'pr.merged' : 'pr.'.($metadata['state'] ?? 'open'),
+            ContributionType::Issue => 'issue.'.($metadata['state'] ?? 'open'),
             default => $this->type->value,
         };
     }

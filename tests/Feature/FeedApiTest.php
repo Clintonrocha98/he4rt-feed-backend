@@ -35,3 +35,11 @@ it('searches titles via q', function () {
 
     expect($this->getJson('/api/v1/feed?q=login')->json('data'))->toHaveCount(1);
 });
+
+it('renders a contribution with null metadata without error', function () {
+    Contribution::factory()->create(['metadata' => null]);
+
+    $this->getJson('/api/v1/feed')
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+});

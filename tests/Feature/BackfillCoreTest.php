@@ -7,11 +7,14 @@ use App\Github\BackfillRepository;
 use App\Github\GitHubApiConnector;
 use App\Github\Requests\GetPullRequest;
 use App\Github\Requests\ListCommits;
+use App\Github\Requests\ListForks;
 use App\Github\Requests\ListIssueComments;
 use App\Github\Requests\ListIssues;
 use App\Github\Requests\ListPullRequestReviewComments;
 use App\Github\Requests\ListPullRequestReviews;
 use App\Github\Requests\ListPullRequests;
+use App\Github\Requests\ListReleases;
+use App\Github\Requests\ListStargazers;
 use App\Models\Contribution;
 use App\Models\GithubRepository;
 use Saloon\Http\Faking\MockClient;
@@ -32,6 +35,9 @@ function mockGithub(array $extra = []): void
         ListIssueComments::class => MockResponse::make(githubFixture('issue_comments'), 200),
         ListPullRequestReviewComments::class => MockResponse::make(githubFixture('review_comments'), 200),
         ListCommits::class => MockResponse::make(githubFixture('commits'), 200),
+        ListReleases::class => MockResponse::make([], 200),
+        ListForks::class => MockResponse::make([], 200),
+        ListStargazers::class => MockResponse::make([], 200),
     ], $extra)));
 }
 

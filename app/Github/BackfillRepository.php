@@ -9,11 +9,14 @@ use App\DTOs\NewContributionDTO;
 use App\Enums\ContributionType;
 use App\Github\Requests\GetPullRequest;
 use App\Github\Requests\ListCommits;
+use App\Github\Requests\ListForks;
 use App\Github\Requests\ListIssueComments;
 use App\Github\Requests\ListIssues;
 use App\Github\Requests\ListPullRequestReviewComments;
 use App\Github\Requests\ListPullRequestReviews;
 use App\Github\Requests\ListPullRequests;
+use App\Github\Requests\ListReleases;
+use App\Github\Requests\ListStargazers;
 use App\Models\GithubRepository;
 use Illuminate\Support\Str;
 use Saloon\Http\Request;
@@ -46,6 +49,9 @@ final class BackfillRepository
         $this->backfillIssueComments($repo, $since, $onProgress);
         $this->backfillReviewComments($repo, $since, $onProgress);
         $this->backfillCommits($repo, $since, $onProgress);
+        $this->backfillReleases($repo, $onProgress);
+        $this->backfillForks($repo, $onProgress);
+        $this->backfillStargazers($repo, $onProgress);
     }
 
     /**
@@ -229,6 +235,84 @@ final class BackfillRepository
                     occurredAt: $this->stringFrom($commit, 'commit.author.date'),
                     targetRef: null,
                     metadata: ['url' => data_get($commit, 'html_url'), 'is_bot' => $this->isBot($login)],
+                ), $onProgress);
+            },
+        );
+    }
+
+    /**
+     * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
+     */
+    private function backfillReleases(string $repo, ?callable $onProgress): void
+    {
+        $this->paginate(
+            fn (int $page): Request => new ListReleases($repo, $page, self::PER_PAGE),
+            function (array $release) use ($repo, $onProgress): void {
+                $login = $this->stringFrom($release, 'author.login', 'ghost');
+
+                $this->record(new NewContributionDTO(
+                    repo: $repo,
+                    type: ContributionType::Release,
+                    externalRef: ContributionType::Release->ref($this->stringFrom($release, 'id')),
+                    actorLogin: $login,
+                    actorId: $this->intFrom($release, 'author.id'),
+                    occurredAt: $this->stringFrom($release, 'published_at') ?: $this->stringFrom($release, 'created_at'),
+                    targetRef: null,
+                    metadata: [
+                        'tag_name' => data_get($release, 'tag_name'),
+                        'name' => data_get($release, 'name'),
+                        'prerelease' => (bool) data_get($release, 'prerelease'),
+                        'url' => data_get($release, 'html_url'),
+                        'is_bot' => $this->isBot($login),
+                    ],
+                ), $onProgress);
+            },
+        );
+    }
+
+    /**
+     * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
+     */
+    private function backfillForks(string $repo, ?callable $onProgress): void
+    {
+        $this->paginate(
+            fn (int $page): Request => new ListForks($repo, $page, self::PER_PAGE),
+            function (array $fork) use ($repo, $onProgress): void {
+                $login = $this->stringFrom($fork, 'owner.login', 'ghost');
+
+                $this->record(new NewContributionDTO(
+                    repo: $repo,
+                    type: ContributionType::Fork,
+                    externalRef: ContributionType::Fork->ref($this->stringFrom($fork, 'id')),
+                    actorLogin: $login,
+                    actorId: $this->intFrom($fork, 'owner.id'),
+                    occurredAt: $this->stringFrom($fork, 'created_at'),
+                    targetRef: null,
+                    metadata: ['url' => data_get($fork, 'html_url'), 'is_bot' => $this->isBot($login)],
+                ), $onProgress);
+            },
+        );
+    }
+
+    /**
+     * @param  (callable(NewContributionDTO, bool): void)|null  $onProgress
+     */
+    private function backfillStargazers(string $repo, ?callable $onProgress): void
+    {
+        $this->paginate(
+            fn (int $page): Request => new ListStargazers($repo, $page, self::PER_PAGE),
+            function (array $star) use ($repo, $onProgress): void {
+                $login = $this->stringFrom($star, 'user.login', 'ghost');
+
+                $this->record(new NewContributionDTO(
+                    repo: $repo,
+                    type: ContributionType::Star,
+                    externalRef: ContributionType::Star->ref($this->stringFrom($star, 'user.id')),
+                    actorLogin: $login,
+                    actorId: $this->intFrom($star, 'user.id'),
+                    occurredAt: $this->stringFrom($star, 'starred_at'),
+                    targetRef: null,
+                    metadata: ['is_bot' => $this->isBot($login)],
                 ), $onProgress);
             },
         );

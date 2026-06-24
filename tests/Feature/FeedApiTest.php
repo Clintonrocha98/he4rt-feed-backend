@@ -71,3 +71,36 @@ it('cursor-follow returns disjoint pages with no overlap or skips', function () 
     // Together they cover all 35 contributions (no skips)
     expect($page1Ids->merge($page2Ids)->unique()->count())->toBe(35);
 });
+
+it('excludes low-signal types from the default feed', function () {
+    Contribution::factory()->create(['type' => ContributionType::Pr, 'external_ref' => 'pr:1']);
+    Contribution::factory()->create(['type' => ContributionType::Star, 'external_ref' => 'star:1']);
+    Contribution::factory()->create(['type' => ContributionType::Fork, 'external_ref' => 'fork:1']);
+    Contribution::factory()->create(['type' => ContributionType::Reaction, 'external_ref' => 'reaction:1']);
+
+    $types = collect($this->getJson('/api/v1/feed')->json('data'))->pluck('type');
+
+    expect($types)->toHaveCount(1)->and($types->first())->toContain('pr');
+});
+
+it('filters by actor', function () {
+    Contribution::factory()->create(['actor_login' => 'danielhe4rt', 'external_ref' => 'pr:1']);
+    Contribution::factory()->create(['actor_login' => 'gvieira18', 'external_ref' => 'pr:2']);
+
+    expect($this->getJson('/api/v1/feed?actor=danielhe4rt')->json('data'))->toHaveCount(1);
+});
+
+it('exposes external_ref, target_ref and changed_files', function () {
+    Contribution::factory()->create([
+        'type' => ContributionType::Pr,
+        'external_ref' => 'pr:7',
+        'target_ref' => null,
+        'metadata' => ['title' => 'X', 'changed_files' => 12],
+    ]);
+
+    $item = $this->getJson('/api/v1/feed')->json('data.0');
+
+    expect($item['external_ref'])->toBe('pr:7')
+        ->and($item)->toHaveKey('target_ref')
+        ->and($item['meta']['changed_files'])->toBe(12);
+});

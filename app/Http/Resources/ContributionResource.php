@@ -23,6 +23,8 @@ final class ContributionResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'external_ref' => $this->external_ref,
+            'target_ref' => $this->target_ref,
             'type' => $this->humanType($metadata),
             'actor' => [
                 'login' => $this->actor_login,
@@ -30,16 +32,16 @@ final class ContributionResource extends JsonResource
                     ? "https://avatars.githubusercontent.com/u/{$this->actor_id}?v=4"
                     : null,
             ],
-            'repo' => [
-                'name' => $this->repo,
-                'url' => 'https://github.com/'.$this->repo,
-            ],
+            'repo' => ['name' => $this->repo, 'url' => 'https://github.com/'.$this->repo],
             'title' => (string) ($metadata['title'] ?? $metadata['name'] ?? $metadata['tag_name'] ?? ''),
             'target_url' => $metadata['url'] ?? null,
             'meta' => [
                 'additions' => $metadata['additions'] ?? null,
                 'deletions' => $metadata['deletions'] ?? null,
+                'changed_files' => $metadata['changed_files'] ?? null,
                 'content' => $metadata['content'] ?? null,
+                'reactions_count' => 0,
+                'comments_count' => 0,
             ],
             'occurred_at' => $this->occurred_at?->toIso8601String(),
         ];

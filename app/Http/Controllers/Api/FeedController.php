@@ -13,14 +13,18 @@ final class FeedController
 {
     public function __invoke(Request $request): AnonymousResourceCollection
     {
+        $feedTypes = ['pr', 'issue', 'release', 'commit', 'review', 'comment', 'review_comment'];
+
         $types = array_filter(explode(',', (string) $request->query('types', '')));
         $repo = $request->query('repo');
+        $actor = $request->query('actor');
         $search = $request->query('q');
 
         $contributions = Contribution::query()
-            ->when($types !== [], fn ($query) => $query->whereIn('type', $types))
-            ->when(is_string($repo) && $repo !== '', fn ($query) => $query->where('repo', $repo))
-            ->when(is_string($search) && $search !== '', fn ($query) => $query->where('metadata->title', 'like', '%'.$search.'%'))
+            ->whereIn('type', $types !== [] ? $types : $feedTypes)
+            ->when(is_string($repo) && $repo !== '', fn ($q) => $q->where('repo', $repo))
+            ->when(is_string($actor) && $actor !== '', fn ($q) => $q->where('actor_login', $actor))
+            ->when(is_string($search) && $search !== '', fn ($q) => $q->where('metadata->title', 'like', '%'.$search.'%'))
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->cursorPaginate(30)

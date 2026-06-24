@@ -40,8 +40,8 @@ final class ContributionResource extends JsonResource
                 'deletions' => $metadata['deletions'] ?? null,
                 'changed_files' => $metadata['changed_files'] ?? null,
                 'content' => $metadata['content'] ?? null,
-                'reactions_count' => 0,
-                'comments_count' => 0,
+                'reactions_count' => (int) ($this->reactions_count ?? 0),
+                'comments_count' => (int) ($this->comments_count ?? 0),
             ],
             'occurred_at' => $this->occurred_at?->toIso8601String(),
         ];

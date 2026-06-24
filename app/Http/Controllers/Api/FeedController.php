@@ -6,8 +6,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Resources\ContributionResource;
 use App\Models\Contribution;
+use App\Support\FeedCounters;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 
 final class FeedController
 {
@@ -29,6 +31,14 @@ final class FeedController
             ->orderByDesc('id')
             ->cursorPaginate(30)
             ->withQueryString();
+
+        $counts = app(FeedCounters::class)->for(collect($contributions->items()));
+
+        $contributions->getCollection()->each(function (Contribution $c) use ($counts): void {
+            $key = $c->repo.'#'.Str::afterLast($c->external_ref, ':');
+            $c->reactions_count = $counts[$key]['reactions'] ?? 0;
+            $c->comments_count = $counts[$key]['comments'] ?? 0;
+        });
 
         return ContributionResource::collection($contributions);
     }

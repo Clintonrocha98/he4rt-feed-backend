@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Contribution;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class BuildUserProfile
@@ -47,6 +48,9 @@ final class BuildUserProfile
                 'avatar_url' => $r->aid !== null ? "https://avatars.githubusercontent.com/u/{$r->aid}?v=4" : null,
             ])->all();
 
+        $firstAt = (clone $base)->min('occurred_at');
+        $lastAt = (clone $base)->max('occurred_at');
+
         return [
             'actor' => [
                 'login' => $login,
@@ -58,8 +62,8 @@ final class BuildUserProfile
                 'repos' => count($repos),
                 'additions' => $additions,
                 'deletions' => $deletions,
-                'first_at' => (clone $base)->min('occurred_at'),
-                'last_at' => (clone $base)->max('occurred_at'),
+                'first_at' => $firstAt !== null ? Carbon::parse($firstAt)->toIso8601String() : null,
+                'last_at' => $lastAt !== null ? Carbon::parse($lastAt)->toIso8601String() : null,
             ],
             'breakdown' => $breakdown,
             'repos' => $repos,
